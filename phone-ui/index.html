@@ -1,16 +1,509 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pocket AI</title><style>
-:root{color-scheme:dark;--bg:#09121d;--line:#24384a;--ink:#eef7ff;--muted:#9cb0c2;--mint:#69edc0;--blue:#86bfff}*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;display:grid;place-items:center;padding:calc(16px + env(safe-area-inset-top)) 16px}main{width:min(100%,520px)}header{display:flex;align-items:center;gap:12px;margin:0 0 18px}.mark{width:44px;height:44px;border:1px solid #8af2d155;border-radius:15px;background:linear-gradient(145deg,#1d665b,#183248);display:grid;place-items:center;color:var(--mint);font-size:17px;font-weight:850}h1{font-size:20px;margin:0 0 4px}.sub{font-size:12px;color:var(--muted)}.setup{margin-bottom:14px;border:1px solid #335064;border-radius:16px;background:#111f2e;overflow:hidden}.setup summary{min-height:48px;padding:12px 15px;color:var(--mint);font-weight:700;cursor:pointer;list-style:none}.setup summary:after{content:'＋';float:right;color:var(--muted)}.setup[open] summary:after{content:'−'}.form{display:grid;gap:9px;padding:0 14px 14px}.field label,.input-box label{display:block;color:#b9cbd8;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:0 0 5px}.field input{width:100%;min-height:42px;border:1px solid #355069;border-radius:10px;background:#091723;color:var(--ink);font:16px system-ui,sans-serif;padding:9px 11px;user-select:text;-webkit-user-select:text}.hint{margin:4px 2px;color:var(--muted);font-size:12px}.hint a{color:var(--mint)}.save{min-height:43px;border:1px solid #355069;border-radius:11px;background:#20384a;color:var(--mint);font:700 14px system-ui,sans-serif}.save:disabled{opacity:.5}.controls{display:grid;grid-template-columns:1fr 1fr;gap:9px}.box{min-height:72px;border:1px solid var(--line);border-radius:17px;background:linear-gradient(145deg,#142538,#101c2a)}.input-box{grid-column:1/-1;padding:12px 14px 9px}textarea{width:100%;min-height:50px;max-height:132px;resize:none;border:0;outline:0;background:none;color:var(--ink);font:16px/1.45 system-ui,sans-serif}button.box{display:flex;align-items:center;padding:10px;gap:9px;text-align:left;color:var(--ink);font:650 13px system-ui,sans-serif;-webkit-tap-highlight-color:transparent}.icon{width:34px;height:34px;flex:none;border-radius:12px;background:#20384a;color:var(--blue);display:grid;place-items:center;font-size:19px;font-weight:750}#send{grid-column:1/-1;min-height:58px;justify-content:center;background:var(--mint);color:#082219;border:0;font-size:15px}#send .icon{background:#0d4034;color:#a2ffde}#new .icon{color:#ffca82;background:#3b3023}#latest{border-color:#3a625e}#latest .icon{color:var(--mint);background:#173b36}#status{min-height:22px;margin:13px 4px 0;color:var(--muted);font-size:12px;text-align:center}#status.connecting{color:#ffd27d}#status.error{color:#ff9a9a}#status.ok{color:var(--mint)}}
-</style></head><body><main><header><div class="mark" aria-hidden="true">AI</div><div><h1>Pocket AI</h1><div class="sub">Connect to Pocket-AI.</div></div></header>
-<details class="setup" id="setupPanel"><summary>Setup</summary><form class="form" id="setupForm"><div class="field"><label for="ssid">Internet Wi-Fi</label><input id="ssid" name="ssid" maxlength="32" autocomplete="off" autocapitalize="none"></div><div class="field"><label for="wifiPassword">Internet Wi-Fi password</label><input id="wifiPassword" name="wifiPassword" type="password" maxlength="64" autocomplete="current-password"></div><div class="field"><label for="groqKey">Groq API key</label><input class="key" id="groqKey" name="groqKey" type="text" maxlength="127" inputmode="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><p class="hint">Paste your Groq key. <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Get a key</a>.</p></div><p class="hint" id="setupHint">Saved on ESP32. Leave saved fields blank to keep them.</p><button class="save" id="saveSettings" type="submit">Save &amp; connect</button></form></details>
-<section class="controls"><div class="box input-box"><label for="prompt">Your message</label><textarea id="prompt" maxlength="126" rows="2" placeholder="Ask…"></textarea></div><button class="box" id="send" type="button"><span class="icon" aria-hidden="true">➤</span><span>Send</span></button><button class="box" id="down" type="button" data-cmd="DOWN"><span class="icon" aria-hidden="true">↓</span><span>Down</span></button><button class="box" id="up" type="button" data-cmd="UP"><span class="icon" aria-hidden="true">↑</span><span>Up</span></button><button class="box" id="new" type="button" data-cmd="CLEAR"><span class="icon" aria-hidden="true">＋</span><span>New chat</span></button><button class="box" id="latest" type="button" data-cmd="HOME"><span class="icon" aria-hidden="true">⌄</span><span>Latest chat</span></button></section><div id="status" role="status" aria-live="polite"></div></main>
-<script>
-const $=s=>document.querySelector(s),form=$('#setupForm'),status=$('#status'),save=$('#saveSettings'),prompt=$('#prompt'),send=$('#send'),keys=['ssid','wifiPassword','groqKey'];let sending=false,saving=false;function msg(t,c=''){status.textContent=t;status.className=c}function mem(k,v){try{if(v!==undefined)localStorage.setItem('pai'+k,v);return localStorage.getItem('pai'+k)||''}catch(_){return ''}}keys.forEach(k=>{let x=$('#'+k);x.value=mem(k);x.oninput=()=>{localStorage.removeItem('paiGroqSaved');mem(k,x.value)}});if(!$('#ssid').value)$('#setupPanel').open=true;window.deviceHasKey=false;const deviceStatusReady=fetch('/api/setup').then(r=>r.json()).then(d=>{window.deviceHasKey=!!d.key_saved;if(window.deviceHasKey&&!$('#groqKey').value){$('#groqKey').placeholder='Already saved on this ESP32';$('#setupHint').textContent='A Groq key is already saved on this ESP32. Leave blank to keep it.'}if(d.wifi_saved&&!$('#ssid').value)$('#setupHint').textContent=d.key_saved?'Wi-Fi and Groq settings are saved on the ESP32. Leave blank fields unchanged.':'Wi-Fi is saved on the ESP32. Leave the Wi-Fi password blank to keep it.'}).catch(()=>{});function reason(s){return s.includes('No internet Wi-Fi yet')?'Wi-Fi offline; check settings.':s.includes('key was rejected')?'Groq key rejected.':s.toLowerCase().includes('failed to fetch')?'Reconnect to Pocket-AI Wi-Fi.':s}
-const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));async function chat(text){let r,t,id;for(;;){r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'text/plain'},body:text});t=await r.text();if(r.status===409&&t.includes('A reply is still finishing')){msg('Finishing previous reply…','connecting');await wait(1200);continue}if(!r.ok)throw Error(t);id=r.headers.get('X-Chat-Id');if(!id)return t;break}for(;;){await wait(1000);const q=await fetch('/api/chat/status?id='+encodeURIComponent(id),{cache:'no-store'}),state=q.headers.get('X-Chat-State'),message=await q.text();if(state==='running'){msg('Thinking…','connecting');continue}if(state==='complete')return message;if(state==='cancelled')throw Error('Chat cleared.');throw Error(message||'The reply failed.') }}
-async function verify(){for(let i=0;i<8;i++){try{return await chat('Reply only OK.')}catch(e){if(!e.message.includes('No internet Wi-Fi yet'))throw e;await new Promise(r=>setTimeout(r,1800))}}throw Error('Saved; internet Wi-Fi not connected. Check password.')}
-async function displayCommand(command){const r=await fetch('/api/scroll',{method:'POST',headers:{'Content-Type':'text/plain'},body:command});if(!r.ok)throw Error(await r.text())}
-async function showLatest(){await displayCommand('HOME')}
-async function ask(){const t=prompt.value.trim();if(!t||sending||saving)return;sending=true;send.disabled=true;save.disabled=true;msg('Thinking…','connecting');try{const result=await chat(t);msg(result==='Reply shown on OLED.'?'Reply shown on OLED':result,'ok');prompt.value='';prompt.style.height='auto'}catch(e){if(e.message!=='Chat cleared.')msg('Send failed: '+reason(e.message),'error');else msg('New chat ready','ok')}finally{sending=false;send.disabled=saving;save.disabled=false;prompt.focus()}}
-send.addEventListener('click',ask);prompt.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask()}});prompt.addEventListener('input',()=>{prompt.style.height='auto';prompt.style.height=Math.min(prompt.scrollHeight,132)+'px'});
-form.addEventListener('submit',async e=>{e.preventDefault();if(saving||sending)return;saving=true;save.disabled=send.disabled=true;msg('Saving…','connecting');try{await deviceStatusReady;const p={ssid:$('#ssid').value.trim(),wifi_password:$('#wifiPassword').value,api_key:$('#groqKey').value.trim()};if(p.api_key&&!p.api_key.startsWith('gsk_'))throw Error('Groq keys begin with gsk_.');if(!p.api_key&&!window.deviceHasKey)throw Error('Enter a Groq API key, or use one already saved on the ESP32.');const r=await fetch('/api/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)}),t=await r.text();if(!r.ok)throw Error(t);window.deviceHasKey=true;localStorage.paiGroqSaved='1';msg('Checking…','connecting');await verify();msg('Connected; reply on OLED.','ok')}catch(x){msg('Failed: '+reason(x.message),'error')}finally{saving=false;send.disabled=sending;save.disabled=false}});
-document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click',async()=>{const c=b.dataset.cmd;msg(c==='UP'?'OLED up':c==='DOWN'?'OLED down':c==='CLEAR'?'New chat…':'Latest chat…','connecting');try{await displayCommand(c);msg(c==='CLEAR'?'New chat ready':c==='HOME'?'Latest chat shown':'OLED updated','ok')}catch(e){msg('OLED failed: '+reason(e.message),'error')}}));
-</script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Pocket AI</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #09121d;
+        --line: #24384a;
+        --ink: #eef7ff;
+        --muted: #9cb0c2;
+        --mint: #69edc0;
+        --blue: #86bfff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        display: grid;
+        place-items: center;
+        padding: calc(16px + env(safe-area-inset-top)) 16px;
+      }
+      main {
+        width: min(100%, 520px);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 18px;
+      }
+      .mark {
+        width: 44px;
+        height: 44px;
+        border: 1px solid #8af2d155;
+        border-radius: 15px;
+        background: linear-gradient(145deg, #1d665b, #183248);
+        display: grid;
+        place-items: center;
+        color: var(--mint);
+        font-size: 17px;
+        font-weight: 850;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      .sub {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .setup {
+        margin-bottom: 14px;
+        border: 1px solid #335064;
+        border-radius: 16px;
+        background: #111f2e;
+        overflow: hidden;
+      }
+      .setup summary {
+        min-height: 48px;
+        padding: 12px 15px;
+        color: var(--mint);
+        font-weight: 700;
+        cursor: pointer;
+        list-style: none;
+      }
+      .setup summary:after {
+        content: "＋";
+        float: right;
+        color: var(--muted);
+      }
+      .setup[open] summary:after {
+        content: "−";
+      }
+      .form {
+        display: grid;
+        gap: 9px;
+        padding: 0 14px 14px;
+      }
+      .field label,
+      .input-box label {
+        display: block;
+        color: #b9cbd8;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin: 0 0 5px;
+      }
+      .field input {
+        width: 100%;
+        min-height: 42px;
+        border: 1px solid #355069;
+        border-radius: 10px;
+        background: #091723;
+        color: var(--ink);
+        font:
+          16px system-ui,
+          sans-serif;
+        padding: 9px 11px;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      .hint {
+        margin: 4px 2px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .hint a {
+        color: var(--mint);
+      }
+      .save {
+        min-height: 43px;
+        border: 1px solid #355069;
+        border-radius: 11px;
+        background: #20384a;
+        color: var(--mint);
+        font:
+          700 14px system-ui,
+          sans-serif;
+      }
+      .save:disabled {
+        opacity: 0.5;
+      }
+      .controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+      }
+      .box {
+        min-height: 72px;
+        border: 1px solid var(--line);
+        border-radius: 17px;
+        background: linear-gradient(145deg, #142538, #101c2a);
+      }
+      .input-box {
+        grid-column: 1/-1;
+        padding: 12px 14px 9px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 50px;
+        max-height: 132px;
+        resize: none;
+        border: 0;
+        outline: 0;
+        background: none;
+        color: var(--ink);
+        font:
+          16px/1.45 system-ui,
+          sans-serif;
+      }
+      button.box {
+        display: flex;
+        align-items: center;
+        padding: 10px;
+        gap: 9px;
+        text-align: left;
+        color: var(--ink);
+        font:
+          650 13px system-ui,
+          sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .icon {
+        width: 34px;
+        height: 34px;
+        flex: none;
+        border-radius: 12px;
+        background: #20384a;
+        color: var(--blue);
+        display: grid;
+        place-items: center;
+        font-size: 19px;
+        font-weight: 750;
+      }
+      #send {
+        grid-column: 1/-1;
+        min-height: 58px;
+        justify-content: center;
+        background: var(--mint);
+        color: #082219;
+        border: 0;
+        font-size: 15px;
+      }
+      #send .icon {
+        background: #0d4034;
+        color: #a2ffde;
+      }
+      #new .icon {
+        color: #ffca82;
+        background: #3b3023;
+      }
+      #latest {
+        border-color: #3a625e;
+      }
+      #latest .icon {
+        color: var(--mint);
+        background: #173b36;
+      }
+      #status {
+        min-height: 22px;
+        margin: 13px 4px 0;
+        color: var(--muted);
+        font-size: 12px;
+        text-align: center;
+      }
+      #status.connecting {
+        color: #ffd27d;
+      }
+      #status.error {
+        color: #ff9a9a;
+      }
+      #status.ok {
+        color: var(--mint);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="mark" aria-hidden="true">AI</div>
+        <div>
+          <h1>Pocket AI</h1>
+          <div class="sub">Connect to Pocket-AI.</div>
+        </div>
+      </header>
+      <details class="setup" id="setupPanel">
+        <summary>Setup</summary>
+        <form class="form" id="setupForm">
+          <div class="field">
+            <label for="ssid">Internet Wi-Fi</label
+            ><input id="ssid" name="ssid" maxlength="32" autocomplete="off" autocapitalize="none" />
+          </div>
+          <div class="field">
+            <label for="wifiPassword">Internet Wi-Fi password</label
+            ><input
+              id="wifiPassword"
+              name="wifiPassword"
+              type="password"
+              maxlength="64"
+              autocomplete="current-password"
+            />
+          </div>
+          <div class="field">
+            <label for="groqKey">Groq API key</label
+            ><input
+              class="key"
+              id="groqKey"
+              name="groqKey"
+              type="text"
+              maxlength="127"
+              inputmode="text"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+            />
+            <p class="hint">
+              Paste your Groq key.
+              <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Get a key</a>.
+            </p>
+          </div>
+          <p class="hint" id="setupHint">Saved on ESP32. Leave saved fields blank to keep them.</p>
+          <button class="save" id="saveSettings" type="submit">Save &amp; connect</button>
+        </form>
+      </details>
+      <section class="controls">
+        <div class="box input-box">
+          <label for="prompt">Your message</label
+          ><textarea id="prompt" maxlength="126" rows="2" placeholder="Ask…"></textarea>
+        </div>
+        <button class="box" id="send" type="button">
+          <span class="icon" aria-hidden="true">➤</span><span>Send</span></button
+        ><button class="box" id="down" type="button" data-cmd="DOWN">
+          <span class="icon" aria-hidden="true">↓</span><span>Down</span></button
+        ><button class="box" id="up" type="button" data-cmd="UP">
+          <span class="icon" aria-hidden="true">↑</span><span>Up</span></button
+        ><button class="box" id="new" type="button" data-cmd="CLEAR">
+          <span class="icon" aria-hidden="true">＋</span><span>New chat</span></button
+        ><button class="box" id="latest" type="button" data-cmd="HOME">
+          <span class="icon" aria-hidden="true">⌄</span><span>Latest chat</span>
+        </button>
+      </section>
+      <div id="status" role="status" aria-live="polite"></div>
+    </main>
+    <script>
+      const $ = (s) => document.querySelector(s),
+        form = $("#setupForm"),
+        status = $("#status"),
+        save = $("#saveSettings"),
+        prompt = $("#prompt"),
+        send = $("#send"),
+        keys = ["ssid", "wifiPassword", "groqKey"];
+      let sending = false,
+        saving = false;
+      function msg(t, c = "") {
+        status.textContent = t;
+        status.className = c;
+      }
+      function mem(k, v) {
+        try {
+          if (v !== undefined) localStorage.setItem("pai" + k, v);
+          return localStorage.getItem("pai" + k) || "";
+        } catch (_) {
+          return "";
+        }
+      }
+      keys.forEach((k) => {
+        let x = $("#" + k);
+        x.value = mem(k);
+        x.oninput = () => {
+          localStorage.removeItem("paiGroqSaved");
+          mem(k, x.value);
+        };
+      });
+      if (!$("#ssid").value) $("#setupPanel").open = true;
+      window.deviceHasKey = false;
+      const deviceStatusReady = fetch("/api/setup")
+        .then((r) => r.json())
+        .then((d) => {
+          window.deviceHasKey = !!d.key_saved;
+          if (window.deviceHasKey && !$("#groqKey").value) {
+            $("#groqKey").placeholder = "Already saved on this ESP32";
+            $("#setupHint").textContent =
+              "A Groq key is already saved on this ESP32. Leave blank to keep it.";
+          }
+          if (d.wifi_saved && !$("#ssid").value)
+            $("#setupHint").textContent = d.key_saved
+              ? "Wi-Fi and Groq settings are saved on the ESP32. Leave blank fields unchanged."
+              : "Wi-Fi is saved on the ESP32. Leave the Wi-Fi password blank to keep it.";
+        })
+        .catch(() => {});
+      function reason(s) {
+        return s.includes("No internet Wi-Fi yet")
+          ? "Wi-Fi offline; check settings."
+          : s.includes("key was rejected")
+            ? "Groq key rejected."
+            : s.toLowerCase().includes("failed to fetch")
+              ? "Reconnect to Pocket-AI Wi-Fi."
+              : s;
+      }
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      async function chat(text) {
+        let r, t, id;
+        for (;;) {
+          r = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: text,
+          });
+          t = await r.text();
+          if (r.status === 409 && t.includes("A reply is still finishing")) {
+            msg("Finishing previous reply…", "connecting");
+            await wait(1200);
+            continue;
+          }
+          if (!r.ok) throw Error(t);
+          id = r.headers.get("X-Chat-Id");
+          if (!id) return t;
+          break;
+        }
+        for (;;) {
+          await wait(1000);
+          const q = await fetch("/api/chat/status?id=" + encodeURIComponent(id), {
+              cache: "no-store",
+            }),
+            state = q.headers.get("X-Chat-State"),
+            message = await q.text();
+          if (state === "running") {
+            msg("Thinking…", "connecting");
+            continue;
+          }
+          if (state === "complete") return message;
+          if (state === "cancelled") throw Error("Chat cleared.");
+          throw Error(message || "The reply failed.");
+        }
+      }
+      async function verify() {
+        for (let i = 0; i < 8; i++) {
+          try {
+            return await chat("Reply only OK.");
+          } catch (e) {
+            if (!e.message.includes("No internet Wi-Fi yet")) throw e;
+            await new Promise((r) => setTimeout(r, 1800));
+          }
+        }
+        throw Error("Saved; internet Wi-Fi not connected. Check password.");
+      }
+      async function displayCommand(command) {
+        const r = await fetch("/api/scroll", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: command,
+        });
+        if (!r.ok) throw Error(await r.text());
+      }
+      async function showLatest() {
+        await displayCommand("HOME");
+      }
+      async function ask() {
+        const t = prompt.value.trim();
+        if (!t || sending || saving) return;
+        sending = true;
+        send.disabled = true;
+        save.disabled = true;
+        msg("Thinking…", "connecting");
+        try {
+          const result = await chat(t);
+          msg(result === "Reply shown on OLED." ? "Reply shown on OLED" : result, "ok");
+          prompt.value = "";
+          prompt.style.height = "auto";
+        } catch (e) {
+          if (e.message !== "Chat cleared.") msg("Send failed: " + reason(e.message), "error");
+          else msg("New chat ready", "ok");
+        } finally {
+          sending = false;
+          send.disabled = saving;
+          save.disabled = false;
+          prompt.focus();
+        }
+      }
+      send.addEventListener("click", ask);
+      prompt.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          ask();
+        }
+      });
+      prompt.addEventListener("input", () => {
+        prompt.style.height = "auto";
+        prompt.style.height = Math.min(prompt.scrollHeight, 132) + "px";
+      });
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (saving || sending) return;
+        saving = true;
+        save.disabled = send.disabled = true;
+        msg("Saving…", "connecting");
+        try {
+          await deviceStatusReady;
+          const p = {
+            ssid: $("#ssid").value.trim(),
+            wifi_password: $("#wifiPassword").value,
+            api_key: $("#groqKey").value.trim(),
+          };
+          if (p.api_key && !p.api_key.startsWith("gsk_")) throw Error("Groq keys begin with gsk_.");
+          if (!p.api_key && !window.deviceHasKey)
+            throw Error("Enter a Groq API key, or use one already saved on the ESP32.");
+          const r = await fetch("/api/setup", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(p),
+            }),
+            t = await r.text();
+          if (!r.ok) throw Error(t);
+          window.deviceHasKey = true;
+          localStorage.paiGroqSaved = "1";
+          msg("Checking…", "connecting");
+          await verify();
+          msg("Connected; reply on OLED.", "ok");
+        } catch (x) {
+          msg("Failed: " + reason(x.message), "error");
+        } finally {
+          saving = false;
+          send.disabled = sending;
+          save.disabled = false;
+        }
+      });
+      document.querySelectorAll("[data-cmd]").forEach((b) =>
+        b.addEventListener("click", async () => {
+          const c = b.dataset.cmd;
+          msg(
+            c === "UP"
+              ? "OLED up"
+              : c === "DOWN"
+                ? "OLED down"
+                : c === "CLEAR"
+                  ? "New chat…"
+                  : "Latest chat…",
+            "connecting",
+          );
+          try {
+            await displayCommand(c);
+            msg(
+              c === "CLEAR"
+                ? "New chat ready"
+                : c === "HOME"
+                  ? "Latest chat shown"
+                  : "OLED updated",
+              "ok",
+            );
+          } catch (e) {
+            msg("OLED failed: " + reason(e.message), "error");
+          }
+        }),
+      );
+    </script>
+  </body>
+</html>
